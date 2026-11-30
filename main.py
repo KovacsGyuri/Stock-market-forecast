@@ -18,7 +18,7 @@ def get_cached_stock_data(symbol: str, days: int = 7):
         session = requests.Session()
         session.headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
         
-        stock = yf.Ticker(symbol, session=session)
+        stock = yf.Ticker(symbol)
         # A modellnek (forecast.py) legalább 30 kereskedési nap kell, ezért 6 hónapot kérünk le
         hist = stock.history(period="6mo")
         
