@@ -97,7 +97,13 @@
         
         <div class="search-box">
             <input type="text" id="stockSymbol" placeholder="Pl. TSLA, OTP.BD" value="AAPL">
-            <select id="forecastDays">
+            <select id="historyPeriod">
+				<option value="3mo">Múltbeli adat: 3 hónap</option>
+				<option value="6mo" selected>Múltbeli adat: 6 hónap</option>
+				<option value="1y">Múltbeli adat: 1 év</option>
+				<option value="2y">Múltbeli adat: 2 év</option>
+			</select>
+			<select id="forecastDays">
                 <option value="7">7 napos előrejelzés</option>
                 <option value="30">30 napos előrejelzés</option>
             </select>
@@ -131,9 +137,10 @@
 
         function handleSearch() {
             const symbol = document.getElementById('stockSymbol').value.trim();
+			const period = document.getElementById('historyPeriod').value;
             const days = document.getElementById('forecastDays').value;
             if (symbol) {
-                loadStock(symbol, days);
+                loadStock(symbol, days, period);
             }
         }
 
@@ -176,9 +183,9 @@
             return 'USD';
         }
 
-        async function loadStock(symbol, days) {
+        async function loadStock(symbol, days, period) {
             try {
-                const response = await fetch(`/api/stock/${symbol}?days=${days}`);
+                const response = await fetch(`/api/stock/${symbol}?days=${days}&period=${period}`);
                 if (!response.ok) {
                     alert('Nem található adat ehhez a szimbólumhoz!');
                     return;

@@ -25,7 +25,7 @@ class NotEnoughData(ValueError):
     """Túl kevés érvényes adatpont az előrejelzéshez."""
 
 
-def make_forecast(closes: pd.Series, horizon: int) -> dict:
+def make_forecast(closes: pd.Series, horizon: int, window: int = WINDOW) -> dict:
     """Előrejelzés `horizon` kereskedési napra.
 
     `closes`: dátum szerint rendezett záróárak (index: dátum).
@@ -38,7 +38,7 @@ def make_forecast(closes: pd.Series, horizon: int) -> dict:
             f"Legalább {MIN_POINTS} kereskedési nap adata kell, most csak {len(s)} van."
         )
 
-    recent = s.iloc[-WINDOW:]
+    recent = s.iloc[-window:]
     log_prices = np.log(recent.to_numpy(dtype=float))
     x = np.arange(len(log_prices))
     slope, _intercept = np.polyfit(x, log_prices, 1)
