@@ -43,17 +43,31 @@ def test_index_page(client):
 @pytest.mark.parametrize("days", [7, 30])
 def test_prediction_shape(client, days):
     data = client.get(f"/api/stock/aapl?days={days}").json()
+
     assert data["symbol"] == "AAPL"
-    assert len(data["prices"]) == 10
-    assert len(data["prediction"]) == days
-    assert len(data["prediction_labels"]) == days
+
+    # A teljes historikus adatsor ellenőrzése
+    assert len(data["prices"]) > 10
     assert len(data["history_dates"]) == len(data["prices"])
     assert data["history_dates"] == sorted(data["history_dates"])
-    assert data["prediction_dates"] == data["prediction_labels"]
-    assert len(data["prediction_lower"]) == days and len(data["prediction_upper"]) == days
-    assert all(lo <= v <= up for lo, v, up in
-               zip(data["prediction_lower"], data["prediction"], data["prediction_upper"]))
 
+    # Előrejelzés ellenőrzése
+    assert len(data["prediction"]) == days
+    assert len(data["prediction_labels"]) == days
+    assert data["prediction_dates"] == data["prediction_labels"]
+
+    # 95%-os bizonytalansági sáv ellenőrzése
+    assert len(data["prediction_lower"]) == days
+    assert len(data["prediction_upper"]) == days
+
+    assert all(
+        lo <= value <= up
+        for lo, value, up in zip(
+            data["prediction_lower"],
+            data["prediction"],
+            data["prediction_upper"]
+        )
+    )
 
 def test_prediction_is_not_fixed_percentage(client):
     # a korábbi változat fix +0,2%/nap volt; a modell a múltbeli adatokból számol
