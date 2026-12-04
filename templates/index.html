@@ -195,6 +195,7 @@
                 const ctx = document.getElementById('stockChart').getContext('2d');
                 const labels = buildChartLabels(data.history_labels, data.prediction_labels);
                 const unit = getUnitForTicker(data.symbol || symbol);
+                const historyPadding = Array(data.prices.length).fill(null);
 
                 if (myChart) {
                     myChart.destroy();
@@ -219,6 +220,26 @@
                                 borderDash: [5, 5],
                                 backgroundColor: 'rgba(255, 99, 132, 0.12)',
                                 tension: 0.1
+                            },
+                            {
+                                label: `${data.symbol} Alsó határ`,
+                                data: [...historyPadding, ...data.prediction_lower],
+                                borderColor: 'rgb(167, 139, 250)',
+                                backgroundColor: 'rgb(167, 139, 250)',
+                                tension: 0.1,
+                                fill: false
+                            },
+                            {
+                                label: `${data.symbol} Felső határ`,
+                                data: [...historyPadding, ...data.prediction_upper],
+                                borderColor: 'rgb(251, 191, 36)',
+                                backgroundColor: 'rgb(251, 191, 36)',
+                                tension: 0.1,
+                                fill: {
+                                    target: '-1',
+                                    above: 'rgba(167, 139, 250, 0.16)',
+                                    below: 'rgba(167, 139, 250, 0.16)'
+                                }
                             }
                         ]
                     },
