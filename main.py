@@ -5,7 +5,8 @@ from fastapi.requests import Request
 import yfinance as yf
 from functools import lru_cache
 
-from forecast import NotEnoughData, make_forecast
+from forecast import NotEnoughData, make_forecast, YAHOO_EXCHANGE_CALENDARS
+import pandas as pd
 
 app = FastAPI()
 
@@ -35,18 +36,29 @@ def get_cached_stock_data(symbol: str, days: int = 7, period: str = "6mo"):
         if hist.empty:
             raise HTTPException(status_code=404, detail=f"Nem található adat a következő szimbólumhoz: {symbol}")
         
-        prices = [round(float(price), 2) for price in hist['Close'].tail(10).tolist()]
+        # A Yahoo Finance daily history index already contains the real trading dates.
+        history = hist["Close"].dropna()
+        history = history[history > 0]
+        history_tail = history.tail(10)
+        prices = [round(float(price), 2) for price in history_tail.tolist()]
+        history_dates = [pd.Timestamp(date).strftime("%Y-%m-%d") for date in history_tail.index]
+
+        # Prefer Yahoo metadata for instrument type/exchange; use ticker suffix as
+        # a practical fallback for common Yahoo crypto symbols (e.g. BTC-USD).
+        metadata = getattr(stock, "history_metadata", {}) or {}
+        instrument_type = str(metadata.get("instrumentType", "")).upper()
+        exchange_code = str(metadata.get("exchangeName", "")).upper()
+        is_crypto = instrument_type in {"CRYPTOCURRENCY", "CRYPTO"} or symbol.upper().endswith(("-USD", "-USDT", "-BTC", "-ETH"))
+        calendar_name = None if is_crypto else YAHOO_EXCHANGE_CALENDARS.get(exchange_code)
         
         # Előrejelzés a múltbeli adatokból: trend + 95%-os sáv (04-es jegy, forecast.py)
         try:
-            result = make_forecast(hist['Close'], days, window=window_days)
+            result = make_forecast(history, days, window=window_days, calendar_name=calendar_name, is_crypto=is_crypto)
         except NotEnoughData as e:
             raise HTTPException(status_code=422, detail=f"Nem sikerült előrejelzést készíteni: {e}")
         points = result["points"]
         prediction = [round(p["value"], 2) for p in points]
         
-        history_labels = [f"Múlt -{len(prices)-i}" for i in range(len(prices))]
-        prediction_labels = [f"Előrejelzés +{i}. nap" for i in range(1, days + 1)]
         
         return {
             "symbol": symbol.upper(),
@@ -57,8 +69,9 @@ def get_cached_stock_data(symbol: str, days: int = 7, period: str = "6mo"):
             "prediction_upper": [round(p["upper"], 2) for p in points],
             "prediction_dates": [p["date"] for p in points],
             "model": result["model"],
-            "history_labels": history_labels,
-            "prediction_labels": prediction_labels
+            "history_dates": history_dates,
+            "prediction_labels": [p["date"] for p in points],
+            "calendar_type": "24/7" if is_crypto else (calendar_name or "weekday_fallback")
         }
     except HTTPException:
         raise  # a saját hibakódjaink (404, 422) ne váljanak 500-assá

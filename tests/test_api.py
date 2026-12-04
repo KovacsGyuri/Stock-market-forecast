@@ -47,6 +47,9 @@ def test_prediction_shape(client, days):
     assert len(data["prices"]) == 10
     assert len(data["prediction"]) == days
     assert len(data["prediction_labels"]) == days
+    assert len(data["history_dates"]) == len(data["prices"])
+    assert data["history_dates"] == sorted(data["history_dates"])
+    assert data["prediction_dates"] == data["prediction_labels"]
     assert len(data["prediction_lower"]) == days and len(data["prediction_upper"]) == days
     assert all(lo <= v <= up for lo, v, up in
                zip(data["prediction_lower"], data["prediction"], data["prediction_upper"]))
@@ -79,3 +82,10 @@ def test_data_source_error_500(client):
     r = client.get("/api/stock/HIBA")
     assert r.status_code == 500
     assert "Hiba történt" in r.json()["detail"]
+
+
+def test_crypto_api_marks_247_calendar(client):
+    data = client.get("/api/stock/BTC-USD?days=7").json()
+    assert data["calendar_type"] == "24/7"
+    dates = pd.to_datetime(data["prediction_dates"])
+    assert all((dates[i + 1] - dates[i]).days == 1 for i in range(len(dates) - 1))

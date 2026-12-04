@@ -16,6 +16,11 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+try:
+    import exchange_calendars as xcals
+except ImportError:  # A fallback is kept for lightweight/test environments.
+    xcals = None
+
 WINDOW = 60       # ennyi utolsó kereskedési napból számolunk trendet
 MIN_POINTS = 30   # ennél kevesebb adatból nem készítünk becslést
 Z_95 = 1.96       # 95%-os sávhoz tartozó szorzó
@@ -25,7 +30,45 @@ class NotEnoughData(ValueError):
     """Túl kevés érvényes adatpont az előrejelzéshez."""
 
 
-def make_forecast(closes: pd.Series, horizon: int, window: int = WINDOW) -> dict:
+# Yahoo Finance exchange codes -> exchange_calendars calendar names.
+# Unsupported exchanges use the weekday fallback; supported calendars also
+# account for exchange holidays and special closures.
+YAHOO_EXCHANGE_CALENDARS = {
+    "NMS": "XNAS", "NGM": "XNAS", "NCM": "XNAS", "NAS": "XNAS",
+    "NYQ": "XNYS", "ASE": "XNYS", "PCX": "XNYS",
+    "BUD": "XBUD", "LSE": "XLON", "LON": "XLON",
+    "GER": "XFRA", "FRA": "XFRA", "PAR": "XPAR",
+    "HKG": "XHKG", "TOR": "XTSE", "VAN": "XTSX",
+    "JPX": "XTKS", "SHH": "XSHG",
+    "NASDAQ": "XNAS", "NYSE": "XNYS", "BUDAPEST": "XBUD",
+}
+
+
+def _future_trading_dates(last_date: pd.Timestamp, horizon: int, calendar_name: str | None,
+                          is_crypto: bool) -> pd.DatetimeIndex:
+    """Return forecast dates using 24/7 crypto or the instrument's exchange calendar."""
+    start = last_date.normalize() + pd.Timedelta(days=1)
+    if is_crypto:
+        return pd.date_range(start=start, periods=horizon, freq="D")
+
+    if calendar_name and xcals is not None:
+        try:
+            calendar = xcals.get_calendar(calendar_name)
+            # Include enough calendar days to cover weekends and exchange holidays.
+            end = start + pd.Timedelta(days=max(horizon * 3, 14))
+            sessions = calendar.sessions_in_range(start, end)
+            sessions = sessions[sessions >= start]
+            if len(sessions) >= horizon:
+                return sessions[:horizon].tz_localize(None)
+        except Exception:
+            # Unknown/unavailable exchange calendar: retain weekday behavior.
+            pass
+
+    return pd.bdate_range(start=start, periods=horizon)
+
+
+def make_forecast(closes: pd.Series, horizon: int, window: int = WINDOW,
+                  calendar_name: str | None = None, is_crypto: bool = False) -> dict:
     """Előrejelzés `horizon` kereskedési napra.
 
     `closes`: dátum szerint rendezett záróárak (index: dátum).
@@ -48,7 +91,7 @@ def make_forecast(closes: pd.Series, horizon: int, window: int = WINDOW) -> dict
 
     last_price = float(s.iloc[-1])
     last_date = pd.Timestamp(s.index[-1]).normalize()
-    future_dates = pd.bdate_range(start=last_date + pd.offsets.BDay(1), periods=horizon)
+    future_dates = _future_trading_dates(last_date, horizon, calendar_name, is_crypto)
 
     points = []
     for k, day in enumerate(future_dates, start=1):

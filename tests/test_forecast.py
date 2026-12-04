@@ -69,3 +69,21 @@ def test_missing_and_bad_values_are_ignored():
 def test_too_few_points_raises():
     with pytest.raises(NotEnoughData):
         make_forecast(sample_closes(n=MIN_POINTS - 1), 7)
+
+
+def test_crypto_calendar_includes_weekends():
+    closes = pd.Series([100 + i for i in range(40)],
+                       index=pd.date_range("2026-11-01", periods=40, freq="D"))
+    points = make_forecast(closes, 7, is_crypto=True)["points"]
+    dates = pd.to_datetime([p["date"] for p in points])
+    assert dates[0] == closes.index[-1] + pd.Timedelta(days=1)
+    assert all((dates[i + 1] - dates[i]).days == 1 for i in range(len(dates) - 1))
+
+
+def test_nyse_calendar_skips_exchange_holidays():
+    # 2026-12-24 is the final trading day before the Christmas closure/weekend.
+    closes = pd.Series([100 + i for i in range(40)],
+                       index=pd.bdate_range(end="2026-12-24", periods=40))
+    points = make_forecast(closes, 3, calendar_name="XNYS")["points"]
+    dates = [p["date"] for p in points]
+    assert dates[0] == "2026-12-28"

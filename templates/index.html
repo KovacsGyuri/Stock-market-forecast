@@ -144,37 +144,9 @@
             }
         }
 
-        function formatDateOffset(offsetDays, baseDate = new Date()) {
-            const d = new Date(baseDate);
-            d.setDate(baseDate.getDate() + offsetDays);
-            const year = d.getFullYear();
-            const month = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
-        }
-
-        function buildChartLabels(historyLabels = [], predictionLabels = []) {
-            const today = new Date();
-            const pastCount = historyLabels.length;
-
-            const formattedHistory = historyLabels.map((label, index) => {
-                // Ha már YYYY-MM-DD formátumú dátum, megtartjuk
-                if (/^\d{4}-\d{2}-\d{2}/.test(String(label))) {
-                    return String(label).slice(0, 10);
-                }
-                const offset = -(pastCount - 1 - index);
-                return formatDateOffset(offset, today);
-            });
-
-            const formattedPredictions = predictionLabels.map((label, index) => {
-                if (/^\d{4}-\d{2}-\d{2}/.test(String(label))) {
-                    return String(label).slice(0, 10);
-                }
-                const offset = index + 1;
-                return formatDateOffset(offset, today);
-            });
-
-            return [...formattedHistory, ...formattedPredictions];
+        // A backend küldi a tényleges historikus és instrumentumfüggő jövőbeli dátumokat.
+        function buildChartLabels(historyDates = [], predictionDates = []) {
+            return [...historyDates, ...predictionDates];
         }
 
         function getUnitForTicker(symbol = '') {
@@ -193,7 +165,7 @@
                 const data = await response.json();
 
                 const ctx = document.getElementById('stockChart').getContext('2d');
-                const labels = buildChartLabels(data.history_labels, data.prediction_labels);
+                const labels = buildChartLabels(data.history_dates, data.prediction_dates);
                 const unit = getUnitForTicker(data.symbol || symbol);
                 const historyPadding = Array(data.prices.length).fill(null);
 
