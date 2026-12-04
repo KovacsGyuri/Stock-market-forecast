@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <title>Tőzsdei Előrejelző</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.2.0/dist/chartjs-plugin-zoom.min.js"></script>
     <style>
         :root {
             --bg-page: #0f172a;
@@ -85,8 +86,106 @@
             margin-bottom: 20px;
         }
 
-        canvas {
-            margin-top: 20px;
+        .chart-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 12px 0 4px;
+        }
+
+        .chart-toolbar {
+            justify-content: flex-end;
+        }
+
+        .chart-toolbar button {
+            width: 38px;
+            height: 38px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 9px;
+            background: #312e81;
+            color: #ffffff;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.15s ease;
+        }
+
+        .chart-toolbar button:hover {
+            background: #4f46e5;
+            transform: translateY(-1px);
+        }
+
+        .chart-toolbar button:focus-visible {
+            outline: 2px solid #a5b4fc;
+            outline-offset: 2px;
+        }
+
+        .chart-toolbar button.active {
+            background: #6366f1;
+            border-color: #a5b4fc;
+            box-shadow: 0 0 0 2px rgba(165, 180, 252, 0.18);
+        }
+
+        .chart-toolbar button svg {
+            width: 19px;
+            height: 19px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .chart-toolbar .toolbar-divider {
+            width: 1px;
+            height: 24px;
+            background: rgba(148, 163, 184, 0.28);
+            margin: 0 3px;
+        }
+
+        .chart-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin: 4px 0 0;
+        }
+
+        .chart-scroll {
+            width: 100%;
+            overflow: hidden;
+            margin-top: 12px;
+            border-radius: 6px;
+        }
+
+        .chart-scroll:fullscreen {
+            background: #1e293b;
+            padding: 18px;
+            box-sizing: border-box;
+        }
+
+        .chart-inner {
+            position: relative;
+            width: 100%;
+            height: 520px;
+        }
+
+        .chart-inner canvas {
+            display: block;
+            max-width: 100%;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        .chart-inner canvas:active {
+            cursor: grabbing;
+        }
+
+        @media (max-width: 700px) {
+            body { margin: 12px; }
+            .container { padding: 14px; }
+            .chart-inner { height: 420px; }
         }
     </style>
 </head>
@@ -124,11 +223,36 @@
             <button onclick="quickSelect('BTC-USD')">Bitcoin (BTC-USD)</button>
         </div>
         
-        <canvas id="stockChart" width="400" height="200"></canvas>
+        <div class="chart-toolbar" role="toolbar" aria-label="Grafikon vezérlők">
+            <button type="button" onclick="zoomChart(1.25)" title="Nagyítás" aria-label="Nagyítás">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="M16 16l5 5M10.8 7.5v6.6M7.5 10.8h6.6"></path></svg>
+            </button>
+            <button type="button" onclick="zoomChart(0.8)" title="Kicsinyítés" aria-label="Kicsinyítés">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="M16 16l5 5M7.5 10.8h6.6"></path></svg>
+            </button>
+            <button type="button" id="panModeButton" class="active" onclick="setChartPanMode(true)" title="Mozgatás" aria-label="Mozgatás">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v7c0 4-2.5 6-6 6h-2c-2 0-3.5-1-4.5-2.5L4 15a1.8 1.8 0 0 1 2.8-2.2L8 14"></path></svg>
+            </button>
+            <span class="toolbar-divider" aria-hidden="true"></span>
+            <button type="button" onclick="resetChartView()" title="Teljes időszak visszaállítása" aria-label="Teljes időszak visszaállítása">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.6 6.4M3 4v6h6"></path><path d="M12 7v5l3 2"></path></svg>
+            </button>
+            <button type="button" onclick="toggleChartFullscreen()" title="Teljes képernyő" aria-label="Teljes képernyő">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"></path></svg>
+            </button>
+        </div>
+        <p class="chart-hint">Nagyítás: egérgörgő. Mozgatás: húzd a grafikont jobbra vagy balra. A teljes időszak ikon visszaállítja a nézetet.</p>
+        <div class="chart-scroll" id="chartScroll">
+            <div class="chart-inner" id="chartInner">
+                <canvas id="stockChart"></canvas>
+            </div>
+        </div>
     </div>
 
     <script>
         let myChart = null;
+        let chartPanMode = true;
+        let customPanCleanup = null;
 
         function quickSelect(symbol) {
             document.getElementById('stockSymbol').value = symbol;
@@ -144,15 +268,160 @@
             }
         }
 
-        // A backend küldi a tényleges historikus és instrumentumfüggő jövőbeli dátumokat.
-        function buildChartLabels(historyDates = [], predictionDates = []) {
-            return [...historyDates, ...predictionDates];
+        // A dátumokat valódi időbélyegként kezeljük, így az X tengely időarányos.
+        function toTimestamp(dateString) {
+            return new Date(`${dateString}T12:00:00`).getTime();
         }
 
         function getUnitForTicker(symbol = '') {
             const upper = symbol.toUpperCase();
             if (upper.endsWith('.BD')) return 'Ft';
             return 'USD';
+        }
+
+        function formatDate(timestamp) {
+            return new Date(timestamp).toLocaleDateString('hu-HU');
+        }
+
+        function getVisibleYRange(chart) {
+            const xScale = chart.scales.x;
+            const visibleValues = [];
+
+            for (const dataset of chart.data.datasets) {
+                for (const point of dataset.data) {
+                    if (!point || point.y === null || point.y === undefined) continue;
+                    if (point.x >= xScale.min && point.x <= xScale.max) {
+                        visibleValues.push(point.y);
+                    }
+                }
+            }
+
+            if (!visibleValues.length) return null;
+
+            const min = Math.min(...visibleValues);
+            const max = Math.max(...visibleValues);
+            const padding = Math.max((max - min) * 0.08, Math.abs(max) * 0.005, 0.01);
+
+            return { min: min - padding, max: max + padding };
+        }
+
+        function updateVisibleYRange(chart) {
+            const range = getVisibleYRange(chart);
+            if (!range) return;
+
+            chart.options.scales.y.min = range.min;
+            chart.options.scales.y.max = range.max;
+            chart.update('none');
+        }
+
+        function resetChartView() {
+            if (!myChart) return;
+            myChart.resetZoom();
+            myChart.options.scales.y.min = undefined;
+            myChart.options.scales.y.max = undefined;
+            myChart.update();
+            document.getElementById('chartScroll').scrollLeft = 0;
+        }
+
+        function zoomChart(factor) {
+            if (myChart) myChart.zoom(factor);
+        }
+
+        function setChartPanMode(enabled) {
+            chartPanMode = enabled;
+            if (!myChart) return;
+
+            // A mozgatást saját pointer-kezelés végzi, így nem függ a zoom plugin
+            // pan eseménykezelőjétől vagy annak módosítóbillentyűitől.
+            myChart.options.plugins.zoom.pan.enabled = false;
+            document.getElementById('panModeButton')?.classList.toggle('active', enabled);
+            myChart.canvas.style.cursor = enabled ? 'grab' : 'default';
+            myChart.update('none');
+        }
+
+        function attachChartPan(chart) {
+            if (customPanCleanup) customPanCleanup();
+
+            const canvas = chart.canvas;
+            let dragStart = null;
+
+            const onPointerDown = (event) => {
+                if (!chartPanMode || event.button !== 0) return;
+                const xScale = chart.scales.x;
+                if (!xScale || !chart.chartArea) return;
+
+                dragStart = {
+                    pointerId: event.pointerId,
+                    clientX: event.clientX,
+                    min: xScale.min,
+                    max: xScale.max,
+                    range: xScale.max - xScale.min,
+                    areaWidth: chart.chartArea.right - chart.chartArea.left
+                };
+
+                canvas.setPointerCapture?.(event.pointerId);
+                canvas.style.cursor = 'grabbing';
+                event.preventDefault();
+            };
+
+            const onPointerMove = (event) => {
+                if (!dragStart || event.pointerId !== dragStart.pointerId) return;
+
+                const dx = event.clientX - dragStart.clientX;
+                const shift = -(dx / dragStart.areaWidth) * dragStart.range;
+
+                chart.options.scales.x.min = dragStart.min + shift;
+                chart.options.scales.x.max = dragStart.max + shift;
+                chart.update('none');
+                event.preventDefault();
+            };
+
+            const finishDrag = (event) => {
+                if (!dragStart || (event && event.pointerId !== dragStart.pointerId)) return;
+                dragStart = null;
+                canvas.style.cursor = chartPanMode ? 'grab' : 'default';
+                updateVisibleYRange(chart);
+            };
+
+            canvas.addEventListener('pointerdown', onPointerDown);
+            canvas.addEventListener('pointermove', onPointerMove);
+            canvas.addEventListener('pointerup', finishDrag);
+            canvas.addEventListener('pointercancel', finishDrag);
+            canvas.addEventListener('lostpointercapture', finishDrag);
+
+            customPanCleanup = () => {
+                canvas.removeEventListener('pointerdown', onPointerDown);
+                canvas.removeEventListener('pointermove', onPointerMove);
+                canvas.removeEventListener('pointerup', finishDrag);
+                canvas.removeEventListener('pointercancel', finishDrag);
+                canvas.removeEventListener('lostpointercapture', finishDrag);
+            };
+
+            canvas.style.cursor = chartPanMode ? 'grab' : 'default';
+            canvas.style.touchAction = 'none';
+        }
+
+        async function toggleChartFullscreen() {
+            const chartContainer = document.getElementById('chartScroll');
+            try {
+                if (!document.fullscreenElement) {
+                    await chartContainer.requestFullscreen();
+                } else {
+                    await document.exitFullscreen();
+                }
+                if (myChart) setTimeout(() => myChart.resize(), 50);
+            } catch (error) {
+                console.error('A teljes képernyős mód nem érhető el:', error);
+            }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            if (myChart) myChart.resize();
+        });
+
+        function setChartWidth() {
+            const inner = document.getElementById('chartInner');
+            inner.style.width = '100%';
         }
 
         async function loadStock(symbol, days, period) {
@@ -165,67 +434,96 @@
                 const data = await response.json();
 
                 const ctx = document.getElementById('stockChart').getContext('2d');
-                const labels = buildChartLabels(data.history_dates, data.prediction_dates);
                 const unit = getUnitForTicker(data.symbol || symbol);
-                const historyPadding = Array(data.prices.length).fill(null);
+                const historyPoints = data.history_dates.map((date, index) => ({
+                    x: toTimestamp(date),
+                    y: data.prices[index]
+                }));
+                const lastHistory = historyPoints[historyPoints.length - 1];
+                const predictionPoints = [
+                    lastHistory,
+                    ...data.prediction_dates.map((date, index) => ({
+                        x: toTimestamp(date),
+                        y: data.prediction[index]
+                    }))
+                ];
+                const lowerPoints = data.prediction_dates.map((date, index) => ({
+                    x: toTimestamp(date),
+                    y: data.prediction_lower[index]
+                }));
+                const upperPoints = data.prediction_dates.map((date, index) => ({
+                    x: toTimestamp(date),
+                    y: data.prediction_upper[index]
+                }));
 
-                if (myChart) {
-                    myChart.destroy();
-                }
+                if (myChart) myChart.destroy();
+
+                setChartWidth();
 
                 myChart = new Chart(ctx, {
                     type: 'line',
                     data: {
-                        labels: labels,
                         datasets: [
                             {
                                 label: `${data.symbol} Múltbeli árak`,
-                                data: [...data.prices, ...Array(data.prediction.length).fill(null)],
+                                data: historyPoints,
                                 borderColor: 'rgb(75, 192, 192)',
                                 backgroundColor: 'rgba(75, 192, 192, 0.12)',
+                                pointRadius: 2,
+                                pointHoverRadius: 5,
+                                borderWidth: 2,
                                 tension: 0.1
                             },
                             {
                                 label: `${data.symbol} Előrejelzés (${days} nap)`,
-                                data: [...Array(data.prices.length - 1).fill(null), data.prices[data.prices.length - 1], ...data.prediction],
+                                data: predictionPoints,
                                 borderColor: 'rgb(255, 99, 132)',
                                 borderDash: [5, 5],
                                 backgroundColor: 'rgba(255, 99, 132, 0.12)',
+                                pointRadius: 3,
+                                borderWidth: 2,
                                 tension: 0.1
                             },
                             {
                                 label: `${data.symbol} Alsó határ`,
-                                data: [...historyPadding, ...data.prediction_lower],
+                                data: lowerPoints,
                                 borderColor: 'rgb(167, 139, 250)',
-                                backgroundColor: 'rgb(167, 139, 250)',
+                                backgroundColor: 'rgba(167, 139, 250, 0.16)',
+                                pointRadius: 2,
+                                borderWidth: 1.5,
                                 tension: 0.1,
                                 fill: false
                             },
                             {
                                 label: `${data.symbol} Felső határ`,
-                                data: [...historyPadding, ...data.prediction_upper],
+                                data: upperPoints,
                                 borderColor: 'rgb(251, 191, 36)',
-                                backgroundColor: 'rgb(251, 191, 36)',
+                                backgroundColor: 'rgba(167, 139, 250, 0.16)',
+                                pointRadius: 2,
+                                borderWidth: 1.5,
                                 tension: 0.1,
-                                fill: {
-                                    target: '-1',
-                                    above: 'rgba(167, 139, 250, 0.16)',
-                                    below: 'rgba(167, 139, 250, 0.16)'
-                                }
+                                fill: '-1'
                             }
                         ]
                     },
                     options: {
                         responsive: true,
+                        maintainAspectRatio: false,
+                        parsing: false,
+                        interaction: {
+                            mode: 'nearest',
+                            intersect: false
+                        },
                         plugins: {
                             legend: {
-                                labels: {
-                                    color: '#e2e8f0'
-                                }
+                                labels: { color: '#e2e8f0' }
                             },
                             tooltip: {
                                 callbacks: {
-                                    label: function (context) {
+                                    title: function(items) {
+                                        return items.length ? formatDate(items[0].parsed.x) : '';
+                                    },
+                                    label: function(context) {
                                         const val = context.parsed.y;
                                         if (val === null || val === undefined) return '';
                                         const formatted = Number(val).toLocaleString('hu-HU', {
@@ -235,23 +533,46 @@
                                         return `${context.dataset.label}: ${formatted} ${unit}`;
                                     }
                                 }
+                            },
+                            zoom: {
+                                limits: {
+                                    x: { min: 'original', max: 'original', minRange: 24 * 60 * 60 * 1000 }
+                                },
+                                pan: {
+                                    enabled: false,
+                                    mode: 'x'
+                                },
+                                zoom: {
+                                    wheel: { enabled: true, speed: 0.08 },
+                                    pinch: { enabled: true },
+                                    drag: { enabled: true, modifierKey: 'ctrl' },
+                                    mode: 'x',
+                                    onZoomComplete: ({ chart }) => updateVisibleYRange(chart)
+                                }
                             }
                         },
                         scales: {
                             x: {
+                                type: 'linear',
+                                min: historyPoints[0].x,
+                                max: predictionPoints[predictionPoints.length - 1].x,
                                 ticks: {
                                     color: '#cbd5e1',
                                     maxRotation: 45,
-                                    minRotation: 45
+                                    minRotation: 45,
+                                    callback: function(value) {
+                                        return formatDate(value);
+                                    },
+                                    autoSkip: true,
+                                    maxTicksLimit: 14
                                 },
-                                grid: {
-                                    color: 'rgba(148, 163, 184, 0.15)'
-                                }
+                                grid: { color: 'rgba(148, 163, 184, 0.15)' }
                             },
                             y: {
+                                grace: '5%',
                                 ticks: {
                                     color: '#cbd5e1',
-                                    callback: function (value) {
+                                    callback: function(value) {
                                         const formatted = Number(value).toLocaleString('hu-HU', {
                                             minimumFractionDigits: 2,
                                             maximumFractionDigits: 2
@@ -259,15 +580,16 @@
                                         return `${formatted} ${unit}`;
                                     }
                                 },
-                                grid: {
-                                    color: 'rgba(148, 163, 184, 0.15)'
-                                }
+                                grid: { color: 'rgba(148, 163, 184, 0.15)' }
                             }
                         }
                     }
                 });
+
+                attachChartPan(myChart);
             } catch (error) {
                 console.error('Hiba:', error);
+                alert('Az elemzés betöltése nem sikerült. Részletek a konzolban.');
             }
         }
 
