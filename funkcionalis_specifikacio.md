@@ -8,13 +8,13 @@ Tantárgy	Alkalmazásfejlesztési projektlabor (AFP); Rendszerfejlesztés techno
 
 Intézmény	Eszterházy Károly Katolikus Egyetem
 
-Verzió	1.0 – egyeztetési tervezet
+Verzió	1.1 – egyeztetési tervezet
 
 Dátum	2026. december 4.
 
 Projektgazda	Stock Market Forecast projektcsapat
 
-Kapcsolódó dokumentum	\[Követelményspecifikáció](REQUIREMENTS\_SPECIFICATION.md), \[Rendszerterv](SYSTEM\_DESIGN.md)
+Kapcsolódó dokumentum	[Követelményspecifikáció](kovetelmeny_specifikacio.md), \[Rendszerterv](SYSTEM\_DESIGN.md)
 
 
 
@@ -22,7 +22,7 @@ Kapcsolódó dokumentum	\[Követelményspecifikáció](REQUIREMENTS\_SPECIFICATI
 
 1\. A dokumentum célja
 
-A funkcionális specifikáció meghatározza, hogy a Stock Market Forecast alkalmazás hogyan viselkedjen a felhasználó műveleteire, milyen bemeneteket fogadjon, milyen eredményeket állítson elő, és miként kezelje a hibákat. A dokumentum a követelményspecifikáció FR-01–FR-12 és NFR-01–NFR-06 azonosítóival összhangban készült.
+A funkcionális specifikáció meghatározza, hogy a Stock Market Forecast alkalmazás hogyan viselkedjen a felhasználó műveleteire, milyen bemeneteket fogadjon, milyen eredményeket állítson elő, és miként kezelje a hibákat. A dokumentum a követelményspecifikáció FR-01–FR-13 és NFR-01–NFR-06 azonosítóival összhangban készült.
 
 
 
@@ -46,7 +46,7 @@ A felhasználó számára nincs szükség regisztrációra, bejelentkezésre vag
 
 3\. Funkcionális specifikáció – törzs
 
-A következő 32 tétel alkotja a funkcionális specifikáció tömör törzsét. Az FS-azonosítók a funkciókra, az FR/NFR-azonosítók a követelményspecifikációban rögzített igényekre hivatkoznak.
+A következő 33 tétel alkotja a funkcionális specifikáció tömör törzsét. Az FS-azonosítók a funkciókra, az FR/NFR-azonosítók a követelményspecifikációban rögzített igényekre hivatkoznak.
 
 Azonosító	Elvárt működés	Kapcsolódó követelmény
 
@@ -113,6 +113,8 @@ FS-30	Érvénytelen időszak, külső szolgáltatási hiba vagy feldolgozási hi
 FS-31	Hiba után a felhasználó új keresést indíthat vagy ismét megpróbálhatja az adatlekérést az alkalmazás újraindítása nélkül.	FR-12, NFR-04
 
 FS-32	A rendszer fő funkciói és hibakezelési ágai kontrollált mintaadatokkal, ismételhető tesztekkel ellenőrizhetők.	NFR-06
+
+FS-33	A Windows-indító a projekt gyökeréből, a helyi virtuális környezet Pythonjával indítja a szervert, majd az elérhető főoldalt az alapértelmezett böngészőben nyitja meg. Ismételt indításnál a futó alkalmazást használja. Az indítási hibákat magyarul jelzi, a szerver pedig a konzolból leállítható.	FR-13
 
 
 
@@ -209,6 +211,20 @@ Szereplő: végfelhasználó. Előfeltétel: a rendszer hibát jelez. Kapcsolód
 3\. A rendszer újraellenőrzi a bemenetet és új feldolgozást indít.
 
 Utófeltétel: sikeres elemzés vagy az új kérésnek megfelelő hibaüzenet; az alkalmazás használható marad.
+
+UC-06 – Helyi alkalmazás indítása Windows alatt (TR_09)
+
+A végfelhasználó előkészített `.venv` környezettel, telepített futtatási függőségekkel és alapértelmezett böngészővel indít. Kapcsolódó követelmény és funkció FR-13, FS-33.
+
+1\. A felhasználó duplán kattint a `START.bat` fájlra. Ez az indítás egyetlen bemenete, külön paraméter vagy rendszergazdai jogosultság nem szükséges.
+
+2\. Az indító a projekt gyökerébe vált és ellenőrzi a `.venv` interpreterét. Ha a 8000-es porton a projekt főoldala már elérhető, a meglévő példányt nyitja meg. Foglalt porton más szolgáltatás esetén hibát jelez.
+
+3\. Szabad portnál az indító betölti a futtatási függőségeket, majd elindítja az alkalmazást. Megvárja a főoldal sikeres válaszát és átadja a `http://127.0.0.1:8000/` címet az alapértelmezett böngészőnek.
+
+4\. A sikeres indítás kimenete a főoldal és a nyitva maradó szerverkonzol. A felhasználó az eredeti indítóablakban `Ctrl+C`-vel állíthatja le a szervert, majd a fájlra ismét duplán kattintva újraindíthatja.
+
+Sikertelen indításkor az indító magyar üzenetet ad, az ablak billentyűnyomásig nyitva marad. A főoldal elérhetőségére legfeljebb 30 másodpercet vár a függőség-ellenőrzés után. Ha csak a böngésző megnyitása sikertelen, az indító kiírja a kézzel megnyitható címet (ERR-08–ERR-12).
 
 6\. Bemenetek, kimenetek és üzleti szabályok
 
@@ -326,6 +342,16 @@ ERR-06	Számítási hiba vagy érvénytelen modellkimenet	„Az előrejelzés ne
 
 ERR-07	Grafikon megjelenítési hibája	„Az eredmény grafikus megjelenítése sikertelen.” A kezelőelemek maradjanak használhatók, amennyiben lehetséges.
 
+ERR-08	Hiányzó vagy hiányos virtuális környezet	Az indító a README első indítási lépéseire irányít. A szerver nem indul el.
+
+ERR-09	Hiányzó vagy nem betölthető függőség	Az indító megadja a függőségek telepítési parancsát. A szerver nem indul el.
+
+ERR-10	A 8000-es portot más szolgáltatás foglalja	Az indító a port felszabadítását kéri. A másik szolgáltatás fut tovább.
+
+ERR-11	Szerverindítási hiba vagy elérhetőségi időtúllépés	Az indító magyar üzenetet ad és megőrzi az Uvicorn konzolkimenetét. Időtúllépésnél leállítja a saját szerverét.
+
+ERR-12	Sikertelen automatikus böngészőmegnyitás	A helyi cím megjelenik a konzolon. A már futó szerver a címen továbbra is elérhető.
+
 
 
 
@@ -394,11 +420,13 @@ AT-17	NFR-05	FS-25	A predikciós sáv közelítő jellege és a becslés korlát
 
 AT-18	NFR-06	FS-32	A futtatási útmutató követhető, a tesztek kontrollált adatokkal megismételhetők.
 
+AT-19	FR-13	FS-33	A START.bat a főoldal elérhetősége után megnyitja a böngészőt. A futó példány felismerése, a hibaüzenetek, a szóközös útvonal, a leállítás és az újraindítás a tesztjegyzőkönyv szerint ellenőrizhető.
 
 
 
 
-Az elfogadás során a követelményspecifikáció Must prioritású tételeit ellenőrizni kell, vagy a csapatnak dokumentálnia kell az egyeztetett eltérést. A fenti 18 ellenőrzési cél nem helyettesíti a tanár által elvárt, személyenként jegyzőkönyvezett tesztlépéseket.
+
+Az elfogadás során a követelményspecifikáció Must prioritású tételeit ellenőrizni kell, vagy a csapatnak dokumentálnia kell az egyeztetett eltérést. A fenti 19 ellenőrzési cél nem helyettesíti a tanár által elvárt, személyenként jegyzőkönyvezett tesztlépéseket.
 
 11\. Nyitott kérdések és ismert eltérések
 
@@ -428,7 +456,7 @@ A projektanalízis és a későbbi grafikonfejlesztési beszámoló alapján ké
 
 12\. Kapcsolódó dokumentumok és változáskezelés
 
-\- \[REQUIREMENTS\_SPECIFICATION.md](REQUIREMENTS\_SPECIFICATION.md) – megrendelői igények, FR/NFR-azonosítók, prioritások, elfogadási feltételek.
+\- [Követelményspecifikáció](kovetelmeny_specifikacio.md) – megrendelői igények, FR/NFR-azonosítók, prioritások, elfogadási feltételek.
 
 \- \[SYSTEM\_DESIGN.md](SYSTEM\_DESIGN.md) – műszaki felépítés, adatfeldolgozás, algoritmusok, interfészek és tesztelési megoldások.
 
@@ -447,4 +475,6 @@ A dokumentum módosításakor meg kell őrizni az FS-azonosítók visszakövethe
 Verzió	Dátum	Változás
 
 1.0	2026-12-04	A funkcionális működés, felhasználói folyamatok, üzleti szabályok, hibakezelés és visszakövethetőség első egységes specifikációja.
+
+1.1	2026-12-04	Az egykattintásos helyi indítás működése, hibakezelése és visszakövethetősége (TR_09, FR-13).
 

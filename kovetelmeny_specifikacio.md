@@ -8,7 +8,7 @@ Tantárgy	Alkalmazásfejlesztési projektlabor (AFP); Rendszerfejlesztés techno
 
 Intézmény	Eszterházy Károly Katolikus Egyetem
 
-Verzió	1.0 – egyeztetési tervezet
+Verzió	1.1 – egyeztetési tervezet
 
 Dátum	2026. december 4.
 
@@ -54,7 +54,7 @@ Külső adatforrás	A historikus árfolyamadatok szolgáltatója; rendelkezésre
 
 3\. Hatókör
 
-A projekt része: instrumentumkeresés ticker alapján; támogatott instrumentumok gyors kiválasztása; múltbeli árfolyamadatok lekérése; időszakválasztás; rövid távú előrejelzés; a megfigyelt és becsült értékek közös grafikonja; bizonytalansági sáv; érthető hibajelzések; magyar nyelvű webes felület.
+A projekt része: instrumentumkeresés ticker alapján; támogatott instrumentumok gyors kiválasztása; múltbeli árfolyamadatok lekérése; időszakválasztás; rövid távú előrejelzés; a megfigyelt és becsült értékek közös grafikonja; bizonytalansági sáv; érthető hibajelzések; magyar nyelvű webes felület; egykattintásos helyi indítás Windows alatt.
 
 
 
@@ -62,7 +62,7 @@ A projekt jelenlegi hatókörén kívül esik: valós pénzes kereskedés, brók
 
 4\. Megrendelői követelmények
 
-Az alábbi 18 tétel alkotja a követelményspecifikáció tömör, megrendelői nézőpontú törzsét. A számozás állandó azonosítóként használható a funkcionális specifikációban, a feladatjegyekben és a tesztjegyzőkönyvekben.
+Az alábbi 19 tétel alkotja a követelményspecifikáció tömör, megrendelői nézőpontú törzsét. A számozás állandó azonosítóként használható a funkcionális specifikációban, a feladatjegyekben és a tesztjegyzőkönyvekben.
 
 4.1. Funkcionális követelmények
 
@@ -90,6 +90,8 @@ Az alábbi 18 tétel alkotja a követelményspecifikáció tömör, megrendelői
 
 \- FR-12 – Hibajelzés: A nem létező ticker, a hiányos adatsor, az érvénytelen választás és az adatforrás hibája esetén a felhasználó kapjon érthető visszajelzést, ne megtévesztő árfolyamot vagy becslést.
 
+\- FR-13 – Egykattintásos helyi indítás (TR_09): A felhasználó az első előkészítés után Windows alatt az indítófájlra duplán kattintva, parancsok beírása és rendszergazdai jogosultság nélkül indíthassa el az alkalmazást. A főoldal akkor nyíljon meg az alapértelmezett böngészőben, amikor már elérhető. Ismételt indításkor a meglévő példány nyíljon meg. Hiba esetén magyar tájékoztatás maradjon olvasható, a felhasználó pedig egyszerűen leállíthassa a szervert.
+
 4.2. Nem funkcionális és minőségi követelmények
 
 \- NFR-01 – Használhatóság: A felület legyen magyar nyelvű, áttekinthető, egyértelmű vezérlőelemekkel és grafikonjelmagyarázattal használható.
@@ -110,7 +112,7 @@ A prioritások a jelen dokumentum tervezői javaslatai, nem külön tanári elő
 
 Prioritás	Követelmények
 
-Must – az alapvető átadáshoz szükséges	FR-01, FR-02, FR-04–FR-12, NFR-01, NFR-02, NFR-04–NFR-06
+Must – az alapvető átadáshoz szükséges	FR-01, FR-02, FR-04–FR-13, NFR-01, NFR-02, NFR-04–NFR-06
 
 Should – fontos, de egyeztethető	FR-03, NFR-03
 
@@ -151,6 +153,8 @@ FR-10	Minden előrejelzési ponthoz tartozik alsó és felső határ; az alsó h
 FR-11	Ticker, historikus időszak vagy előrejelzési időtáv váltása után az aktuális választáshoz tartozó eredmény jelenik meg, nem egy korábbi kérés eredménye.	AT-11
 
 FR-12	Nem létező ticker, elégtelen adat, érvénytelen paraméter és szimulált adatforráshiba esetén világos hibajelzés jelenik meg, hamis eredmény nélkül.	AT-12
+
+FR-13	Előkészített Windows-környezetben a START.bat dupla kattintással elindítja a szervert és az elérhető főoldalt megnyitja a http://127.0.0.1:8000/ címen. Szóközös útvonalról is működik, ismételt indításkor a futó példányt használja, a szerver pedig leállítható és újraindítható. Hiányzó környezetnél vagy függőségnél, foglalt portnál és indítási hibánál olvasható magyar üzenet jelenik meg.	AT-19
 
 NFR-01	A fő kezelőelemek és a grafikon jelmagyarázata magyarul, egyértelműen elérhetők.	AT-13
 
@@ -227,4 +231,6 @@ Egyeztetési megjegyzés: A törzs az ismert projektcélokra épül. A minőség
 Verzió	Dátum	Változás
 
 1.0	2026-12-04	A projekt megrendelői igényeinek, hatókörének, minőségi elvárásainak és javasolt elfogadási feltételeinek egységes rögzítése.
+
+1.1	2026-12-04	Az egykattintásos helyi indítás FR-13 követelménye és AT-19 elfogadási feltételei (TR_09).
 

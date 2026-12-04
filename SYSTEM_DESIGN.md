@@ -274,6 +274,44 @@ internetkapcsolat szükséges.
 A Render.com korábban felmerült telepítési lehetőségként, de a projekt
 jelenlegi elsődleges fejlesztési és tesztelési környezete a localhost.
 
+### 9.1. Egykattintásos helyi indítás Windows alatt (TR_09)
+
+A [FR-13 követelményhez](kovetelmeny_specifikacio.md) tartozó `START.bat` a
+saját könyvtárába vált, majd a `.venv\Scripts\python.exe` interpreterrel
+futtatja a `start_app.py` segédszkriptet. Az idézőjelezett útvonalak szóközt
+tartalmazó projektkönyvtárból is lehetővé teszik az indítást.
+
+1. A segédszkript a `127.0.0.1:8000` címet ellenőrzi. Ha a porton már fut
+   szolgáltatás, a `GET /` válasz státusza és a főoldal Stock Market
+   Forecast-ra jellemző HTML-elemei alapján azonosítja a meglévő példányt.
+2. Szabad portnál ellenőrzi a szükséges Python-modulok betölthetőségét.
+   Ezután az Uvicorn ugyanabban az előtérben futó Python-folyamatban
+   szolgálja ki a `main:app` FastAPI-alkalmazást a helyi címen.
+3. Az indító az Uvicorn készenléte után HTTP-n ellenőrzi a főoldalt.
+   Sikeres válasznál a Windows alapértelmezett böngészőjének adja át a
+   címet. Ehhez a Yahoo Finance és a Chart.js külső elérése nem szükséges.
+4. Ha a függőség-ellenőrzés után 30 másodpercen belül nem sikerül elérni a
+   főoldalt, az indító leállítást kér az Uvicorntól. A foglalt porthoz,
+   hiányzó előfeltételhez és indítási hibához magyar diagnosztika és
+   billentyűnyomásig nyitva maradó konzol tartozik.
+
+A szerver az indítóablakban `Ctrl+C`-vel állítható le. A kézi Uvicorn-indítás
+továbbra is elérhető a [README futtatási útmutatója](README.md) szerint.
+Az elfogadási ellenőrzések a [tesztjegyzőkönyvben](teszt_jegyzokonyv.md)
+az AT-19 azonosító alatt szerepelnek.
+
+### 9.2. Az indításhoz kapcsolódó könyvtárstruktúra
+
+```text
+Stock-market-forecast/
+├── START.bat          Windows-indító
+├── start_app.py       Ellenőrzés, Uvicorn-indítás és böngészőmegnyitás
+├── main.py            FastAPI belépési pont
+├── requirements.txt   Futtatási függőségek
+├── templates/         A készenléti ellenőrzés által is lekért főoldal sablonja
+└── .venv/             Helyben létrehozott Python-környezet
+```
+
 ## 10. GitHub és csapatmunka
 
 A forráskód és a projekt dokumentációja GitHub repositoryban kerül
