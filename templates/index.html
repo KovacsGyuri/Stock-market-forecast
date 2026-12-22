@@ -18,6 +18,11 @@
             --peach-blossom: #f4a28c;
             --peach-border: #ffd6c9;
             --peach-text: #1e1b24;
+            --pos: #34d399;
+            --neg: #f87171;
+            --mid-color: var(--neg);
+            --low-color: rgb(167, 139, 250);
+            --high-color: rgb(251, 191, 36);
         }
 
         body {
@@ -129,6 +134,77 @@
 
         .button-group button.active:hover:not(:disabled) {
             background: #f29278;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .kpi-card {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px 14px;
+        }
+
+        .kpi-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .kpi-value {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .kpi-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            line-height: 1.35;
+        }
+
+        .kpi-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            margin-top: 2px;
+        }
+
+        .kpi-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 6px;
+            font-size: 12px;
+            line-height: 1.35;
+        }
+
+        .kpi-row-label {
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .kpi-row-value {
+            font-weight: 600;
+            color: var(--text-main);
+            text-align: right;
+        }
+
+        .kpi-row-value.mid { color: var(--mid-color); }
+        .kpi-row-value.low { color: var(--low-color); }
+        .kpi-row-value.high { color: var(--high-color); }
+
+        .kpi-value.pos, .pos { color: var(--pos); }
+        .kpi-value.neg, .neg { color: var(--neg); }
+
+        @media (max-width: 820px) {
+            .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
 
         .chart-toolbar {
@@ -267,6 +343,54 @@
             <button type="button" data-symbol="RICHTER.BD" onclick="quickSelect('RICHTER.BD')">Richter (RICHTER.BD)</button>
             <button type="button" data-symbol="BTC-USD" onclick="quickSelect('BTC-USD')">Bitcoin (BTC-USD)</button>
         </div>
+
+        <!-- KPI összefoglaló sáv -->
+        <div class="kpi-grid" aria-label="Összefoglaló mutatók">
+            <div class="kpi-card">
+                <div class="kpi-label">Jelenlegi ár</div>
+                <div class="kpi-value" id="kpiCurrent">—</div>
+                <div class="kpi-sub" id="kpiCurrentDate">Utolsó záró</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Várható ár</div>
+                <div class="kpi-rows">
+                    <div class="kpi-row">
+                        <span class="kpi-row-label">Középérték</span>
+                        <span class="kpi-row-value mid" id="kpiForecastMid">—</span>
+                    </div>
+                    <div class="kpi-row">
+                        <span class="kpi-row-label">Alsó határ</span>
+                        <span class="kpi-row-value low" id="kpiForecastLow">—</span>
+                    </div>
+                    <div class="kpi-row">
+                        <span class="kpi-row-label">Felső határ</span>
+                        <span class="kpi-row-value high" id="kpiForecastHigh">—</span>
+                    </div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Várható változás</div>
+                <div class="kpi-rows">
+                    <div class="kpi-row">
+                        <span class="kpi-row-label">Középérték</span>
+                        <span class="kpi-row-value mid" id="kpiChangeMid">—</span>
+                    </div>
+                    <div class="kpi-row">
+                        <span class="kpi-row-label">Alsó határ</span>
+                        <span class="kpi-row-value low" id="kpiChangeLow">—</span>
+                    </div>
+                    <div class="kpi-row">
+                        <span class="kpi-row-label">Felső határ</span>
+                        <span class="kpi-row-value high" id="kpiChangeHigh">—</span>
+                    </div>
+                </div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Időszak min / max</div>
+                <div class="kpi-value" id="kpiMinMax">—</div>
+                <div class="kpi-sub">Múltbeli tartomány</div>
+            </div>
+        </div>
         
         <div class="chart-toolbar" role="toolbar" aria-label="Grafikon vezérlők">
             <button type="button" onclick="zoomChart(1.25)" title="Nagyítás" aria-label="Nagyítás">
@@ -299,6 +423,72 @@
         let chartPanMode = true;
         let customPanCleanup = null;
         let isLoadingStock = false;
+
+        function formatPrice(value, unit) {
+            if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
+            const formatted = Number(value).toLocaleString('hu-HU', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+            return `${formatted} ${unit}`;
+        }
+
+        function setChangeRow(el, targetValue, current, unit) {
+            if (!el) return;
+            if (targetValue === null || targetValue === undefined || current === null || current === 0) {
+                el.textContent = '—';
+                el.removeAttribute('title');
+                return;
+            }
+            const diff = targetValue - current;
+            const pct = (diff / current) * 100;
+            const sign = diff >= 0 ? '+' : '';
+            el.textContent = `${sign}${pct.toFixed(2)}%`;
+            el.title = `${sign}${formatPrice(diff, unit)}`;
+        }
+
+        function updateKpiCards(data, days, unit) {
+            const prices = (data.prices || []).filter((v) => v !== null && v !== undefined);
+            const preds = (data.prediction || []).filter((v) => v !== null && v !== undefined);
+            const lowers = (data.prediction_lower || []).filter((v) => v !== null && v !== undefined);
+            const uppers = (data.prediction_upper || []).filter((v) => v !== null && v !== undefined);
+
+            const current = prices.length ? prices[prices.length - 1] : null;
+            const forecast = preds.length ? preds[preds.length - 1] : null;
+            const lower = lowers.length ? lowers[lowers.length - 1] : null;
+            const upper = uppers.length ? uppers[uppers.length - 1] : null;
+            const lastDate = data.history_dates?.length ? data.history_dates[data.history_dates.length - 1] : null;
+
+            const currentEl = document.getElementById('kpiCurrent');
+            const currentDateEl = document.getElementById('kpiCurrentDate');
+            const forecastMidEl = document.getElementById('kpiForecastMid');
+            const forecastLowEl = document.getElementById('kpiForecastLow');
+            const forecastHighEl = document.getElementById('kpiForecastHigh');
+            const minMaxEl = document.getElementById('kpiMinMax');
+
+            if (currentEl) currentEl.textContent = formatPrice(current, unit);
+            if (currentDateEl) {
+                currentDateEl.textContent = lastDate ? formatDate(toTimestamp(lastDate)) : 'Utolsó záró';
+            }
+
+            if (forecastMidEl) forecastMidEl.textContent = formatPrice(forecast, unit);
+            if (forecastLowEl) forecastLowEl.textContent = formatPrice(lower, unit);
+            if (forecastHighEl) forecastHighEl.textContent = formatPrice(upper, unit);
+
+            setChangeRow(document.getElementById('kpiChangeMid'), forecast, current, unit);
+            setChangeRow(document.getElementById('kpiChangeLow'), lower, current, unit);
+            setChangeRow(document.getElementById('kpiChangeHigh'), upper, current, unit);
+
+            if (minMaxEl) {
+                if (prices.length) {
+                    const minVal = Math.min(...prices);
+                    const maxVal = Math.max(...prices);
+                    minMaxEl.textContent = `${Number(minVal).toLocaleString('hu-HU', { maximumFractionDigits: 0 })} / ${Number(maxVal).toLocaleString('hu-HU', { maximumFractionDigits: 0 })} ${unit}`;
+                } else {
+                    minMaxEl.textContent = '—';
+                }
+            }
+        }
 
         function setLoadingState(loading) {
             isLoadingStock = loading;
@@ -515,6 +705,8 @@
 
                 const ctx = document.getElementById('stockChart').getContext('2d');
                 const unit = getUnitForTicker(data.symbol || symbol);
+                updateKpiCards(data, days, unit);
+
                 const historyPoints = data.history_dates.map((date, index) => ({
                     x: toTimestamp(date),
                     y: data.prices[index]
