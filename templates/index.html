@@ -92,9 +92,6 @@
             gap: 8px;
             flex-wrap: wrap;
             margin: 12px 0 4px;
-        }
-
-        .chart-toolbar {
             justify-content: flex-end;
         }
 
@@ -197,12 +194,12 @@
         <div class="search-box">
             <input type="text" id="stockSymbol" placeholder="Pl. TSLA, OTP.BD" value="AAPL">
             <select id="historyPeriod">
-				<option value="3mo">Múltbeli adat: 3 hónap</option>
-				<option value="6mo" selected>Múltbeli adat: 6 hónap</option>
-				<option value="1y">Múltbeli adat: 1 év</option>
-				<option value="2y">Múltbeli adat: 2 év</option>
-			</select>
-			<select id="forecastDays">
+                <option value="3mo">Múltbeli adat: 3 hónap</option>
+                <option value="6mo" selected>Múltbeli adat: 6 hónap</option>
+                <option value="1y">Múltbeli adat: 1 év</option>
+                <option value="2y">Múltbeli adat: 2 év</option>
+            </select>
+            <select id="forecastDays">
                 <option value="7">7 napos előrejelzés</option>
                 <option value="30">30 napos előrejelzés</option>
             </select>
@@ -261,7 +258,7 @@
 
         function handleSearch() {
             const symbol = document.getElementById('stockSymbol').value.trim();
-			const period = document.getElementById('historyPeriod').value;
+            const period = document.getElementById('historyPeriod').value;
             const days = document.getElementById('forecastDays').value;
             if (symbol) {
                 loadStock(symbol, days, period);
@@ -572,10 +569,12 @@
                                 grace: '5%',
                                 ticks: {
                                     color: '#cbd5e1',
+                                    includeBounds: false,
+                                    maxTicksLimit: 8,
                                     callback: function(value) {
                                         const formatted = Number(value).toLocaleString('hu-HU', {
-                                            minimumFractionDigits: 2,
-                                            maximumFractionDigits: 2
+                                            minimumFractionDigits: 0,
+                                            maximumFractionDigits: 0
                                         });
                                         return `${formatted} ${unit}`;
                                     }
