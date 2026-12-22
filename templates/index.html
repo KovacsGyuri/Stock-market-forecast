@@ -75,11 +75,42 @@
             color: #ffffff;
             border: none;
             cursor: pointer;
-            transition: background-color 0.15s ease;
+            transition: background-color 0.15s ease, opacity 0.15s ease;
         }
 
-        button:hover {
+        button:hover:not(:disabled) {
             background: var(--accent-hover);
+        }
+
+        button:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        #loadButton {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 170px;
+            justify-content: center;
+        }
+
+        .spinner {
+            width: 15px;
+            height: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            display: none;
+            animation: spin 0.75s linear infinite;
+        }
+
+        #loadButton.loading .spinner {
+            display: inline-block;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
 
         .button-group {
@@ -96,7 +127,7 @@
             font-weight: 600;
         }
 
-        .button-group button.active:hover {
+        .button-group button.active:hover:not(:disabled) {
             background: #f29278;
         }
 
@@ -124,7 +155,7 @@
             transition: background 0.15s ease, transform 0.15s ease;
         }
 
-        .chart-toolbar button:hover {
+        .chart-toolbar button:hover:not(:disabled) {
             background: #4f46e5;
             transform: translateY(-1px);
         }
@@ -217,7 +248,10 @@
                 <option value="7">7 napos előrejelzés</option>
                 <option value="30">30 napos előrejelzés</option>
             </select>
-            <button type="button" onclick="handleSearch()">Elemzés betöltése</button>
+            <button type="button" id="loadButton" onclick="handleSearch()">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="loadButtonText">Elemzés betöltése</span>
+            </button>
         </div>
 
         <!-- Gyorsválasztó gombok -->
@@ -264,6 +298,26 @@
         let myChart = null;
         let chartPanMode = true;
         let customPanCleanup = null;
+        let isLoadingStock = false;
+
+        function setLoadingState(loading) {
+            isLoadingStock = loading;
+            const loadButton = document.getElementById('loadButton');
+            const loadButtonText = document.getElementById('loadButtonText');
+
+            if (loadButton) {
+                loadButton.disabled = loading;
+                loadButton.classList.toggle('loading', loading);
+                loadButton.setAttribute('aria-busy', String(loading));
+            }
+            if (loadButtonText) {
+                loadButtonText.textContent = loading ? 'Betöltés...' : 'Elemzés betöltése';
+            }
+
+            document.querySelectorAll('.button-group button').forEach((btn) => {
+                btn.disabled = loading;
+            });
+        }
 
         function updateActiveQuickButton(symbol) {
             const normalized = (symbol || '').trim().toUpperCase();
@@ -275,11 +329,13 @@
         }
 
         function quickSelect(symbol) {
+            if (isLoadingStock) return;
             document.getElementById('stockSymbol').value = symbol;
             handleSearch();
         }
 
         function handleSearch() {
+            if (isLoadingStock) return;
             const symbol = document.getElementById('stockSymbol').value.trim();
             const period = document.getElementById('historyPeriod').value;
             const days = document.getElementById('forecastDays').value;
@@ -446,6 +502,7 @@
 
         async function loadStock(symbol, days, period) {
             updateActiveQuickButton(symbol);
+            setLoadingState(true);
 
             try {
                 const response = await fetch(`/api/stock/${symbol}?days=${days}&period=${period}`);
@@ -615,6 +672,8 @@
             } catch (error) {
                 console.error('Hiba:', error);
                 alert('Az elemzés betöltése nem sikerült. Részletek a konzolban.');
+            } finally {
+                setLoadingState(false);
             }
         }
 
