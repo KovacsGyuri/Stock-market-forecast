@@ -403,6 +403,9 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v7c0 4-2.5 6-6 6h-2c-2 0-3.5-1-4.5-2.5L4 15a1.8 1.8 0 0 1 2.8-2.2L8 14"></path></svg>
             </button>
             <span class="toolbar-divider" aria-hidden="true"></span>
+            <button type="button" id="csvExportButton" onclick="exportChartCsv()" title="CSV exportálás" aria-label="CSV exportálás" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg>
+            </button>
             <button type="button" onclick="resetChartView()" title="Teljes időszak visszaállítása" aria-label="Teljes időszak visszaállítása">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.6 6.4M3 4v6h6"></path><path d="M12 7v5l3 2"></path></svg>
             </button>
@@ -410,7 +413,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"></path></svg>
             </button>
         </div>
-        <p class="chart-hint">Nagyítás: egérgörgő. Mozgatás: húzd a grafikont jobbra vagy balra. A teljes időszak ikon visszaállítja a nézetet.</p>
+        <p class="chart-hint">Nagyítás: egérgörgő. Mozgatás: húzd a grafikont jobbra vagy balra. A letöltés ikon CSV-be menti az adatokat, a teljes időszak ikon visszaállítja a nézetet.</p>
         <div class="chart-scroll" id="chartScroll">
             <div class="chart-inner" id="chartInner">
                 <canvas id="stockChart"></canvas>
@@ -423,6 +426,7 @@
         let chartPanMode = true;
         let customPanCleanup = null;
         let isLoadingStock = false;
+        let lastLoadedStockData = null;
 
         function formatPrice(value, unit) {
             if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
@@ -490,10 +494,69 @@
             }
         }
 
+        function exportChartCsv() {
+            if (!lastLoadedStockData) return;
+
+            const data = lastLoadedStockData;
+            const symbol = data.symbol || document.getElementById('stockSymbol').value.trim() || 'stock';
+            const unit = getUnitForTicker(symbol);
+            const rowsByDate = new Map();
+
+            const ensureRow = (date) => {
+                if (!rowsByDate.has(date)) {
+                    rowsByDate.set(date, {
+                        date,
+                        price: '',
+                        prediction: '',
+                        lower: '',
+                        upper: ''
+                    });
+                }
+                return rowsByDate.get(date);
+            };
+
+            (data.history_dates || []).forEach((date, i) => {
+                ensureRow(date).price = data.prices?.[i] ?? '';
+            });
+
+            (data.prediction_dates || []).forEach((date, i) => {
+                const row = ensureRow(date);
+                row.prediction = data.prediction?.[i] ?? '';
+                row.lower = data.prediction_lower?.[i] ?? '';
+                row.upper = data.prediction_upper?.[i] ?? '';
+            });
+
+            const header = ['datum', 'multbeli_ar', 'elorejelzes', 'also_hatar', 'felso_hatar', 'penznem'];
+            const lines = [header.join(';')];
+
+            const sortedDates = Array.from(rowsByDate.keys()).sort();
+            for (const date of sortedDates) {
+                const r = rowsByDate.get(date);
+                const fmt = (v) => (v === '' || v === null || v === undefined)
+                    ? ''
+                    : String(Number(v)).replace('.', ',');
+                lines.push([r.date, fmt(r.price), fmt(r.prediction), fmt(r.lower), fmt(r.upper), unit].join(';'));
+            }
+
+            const csvContent = '\uFEFF' + lines.join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            const today = new Date().toISOString().slice(0, 10);
+            link.href = url;
+            link.download = `${symbol.toLowerCase()}_elorejelzes_${today}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
         function setLoadingState(loading) {
             isLoadingStock = loading;
             const loadButton = document.getElementById('loadButton');
             const loadButtonText = document.getElementById('loadButtonText');
+            const csvButton = document.getElementById('csvExportButton');
 
             if (loadButton) {
                 loadButton.disabled = loading;
@@ -502,6 +565,9 @@
             }
             if (loadButtonText) {
                 loadButtonText.textContent = loading ? 'Betöltés...' : 'Elemzés betöltése';
+            }
+            if (csvButton) {
+                csvButton.disabled = loading || !lastLoadedStockData;
             }
 
             document.querySelectorAll('.button-group button').forEach((btn) => {
@@ -701,6 +767,7 @@
                     return;
                 }
                 const data = await response.json();
+                lastLoadedStockData = data;
                 updateActiveQuickButton(data.symbol || symbol);
 
                 const ctx = document.getElementById('stockChart').getContext('2d');
