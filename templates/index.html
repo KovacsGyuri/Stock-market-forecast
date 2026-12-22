@@ -15,6 +15,9 @@
             --border-color: #334155;
             --accent: #4f46e5;
             --accent-hover: #4338ca;
+            --peach-blossom: #f4a28c;
+            --peach-border: #ffd6c9;
+            --peach-text: #1e1b24;
         }
 
         body {
@@ -84,6 +87,17 @@
             flex-wrap: wrap;
             gap: 8px;
             margin-bottom: 20px;
+        }
+
+        .button-group button.active {
+            background: var(--peach-blossom);
+            color: var(--peach-text);
+            box-shadow: 0 0 0 2px var(--peach-border);
+            font-weight: 600;
+        }
+
+        .button-group button.active:hover {
+            background: #f29278;
         }
 
         .chart-toolbar {
@@ -203,21 +217,21 @@
                 <option value="7">7 napos előrejelzés</option>
                 <option value="30">30 napos előrejelzés</option>
             </select>
-            <button onclick="handleSearch()">Elemzés betöltése</button>
+            <button type="button" onclick="handleSearch()">Elemzés betöltése</button>
         </div>
 
         <!-- Gyorsválasztó gombok -->
         <div class="button-group">
-            <button onclick="quickSelect('AAPL')">Apple (AAPL)</button>
-            <button onclick="quickSelect('GOOGL')">Google (GOOGL)</button>
-            <button onclick="quickSelect('MSFT')">Microsoft (MSFT)</button>
-            <button onclick="quickSelect('TSLA')">Tesla (TSLA)</button>
-            <button onclick="quickSelect('AMZN')">Amazon (AMZN)</button>
-            <button onclick="quickSelect('NVDA')">NVIDIA (NVDA)</button>
-            <button onclick="quickSelect('OTP.BD')">OTP (OTP.BD)</button>
-            <button onclick="quickSelect('MOL.BD')">MOL (MOL.BD)</button>
-            <button onclick="quickSelect('RICHTER.BD')">Richter (RICHTER.BD)</button>
-            <button onclick="quickSelect('BTC-USD')">Bitcoin (BTC-USD)</button>
+            <button type="button" data-symbol="AAPL" onclick="quickSelect('AAPL')">Apple (AAPL)</button>
+            <button type="button" data-symbol="GOOGL" onclick="quickSelect('GOOGL')">Google (GOOGL)</button>
+            <button type="button" data-symbol="MSFT" onclick="quickSelect('MSFT')">Microsoft (MSFT)</button>
+            <button type="button" data-symbol="TSLA" onclick="quickSelect('TSLA')">Tesla (TSLA)</button>
+            <button type="button" data-symbol="AMZN" onclick="quickSelect('AMZN')">Amazon (AMZN)</button>
+            <button type="button" data-symbol="NVDA" onclick="quickSelect('NVDA')">NVIDIA (NVDA)</button>
+            <button type="button" data-symbol="OTP.BD" onclick="quickSelect('OTP.BD')">OTP (OTP.BD)</button>
+            <button type="button" data-symbol="MOL.BD" onclick="quickSelect('MOL.BD')">MOL (MOL.BD)</button>
+            <button type="button" data-symbol="RICHTER.BD" onclick="quickSelect('RICHTER.BD')">Richter (RICHTER.BD)</button>
+            <button type="button" data-symbol="BTC-USD" onclick="quickSelect('BTC-USD')">Bitcoin (BTC-USD)</button>
         </div>
         
         <div class="chart-toolbar" role="toolbar" aria-label="Grafikon vezérlők">
@@ -250,6 +264,15 @@
         let myChart = null;
         let chartPanMode = true;
         let customPanCleanup = null;
+
+        function updateActiveQuickButton(symbol) {
+            const normalized = (symbol || '').trim().toUpperCase();
+            document.querySelectorAll('.button-group button[data-symbol]').forEach((btn) => {
+                const isActive = btn.dataset.symbol.toUpperCase() === normalized;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', String(isActive));
+            });
+        }
 
         function quickSelect(symbol) {
             document.getElementById('stockSymbol').value = symbol;
@@ -422,6 +445,8 @@
         }
 
         async function loadStock(symbol, days, period) {
+            updateActiveQuickButton(symbol);
+
             try {
                 const response = await fetch(`/api/stock/${symbol}?days=${days}&period=${period}`);
                 if (!response.ok) {
@@ -429,6 +454,7 @@
                     return;
                 }
                 const data = await response.json();
+                updateActiveQuickButton(data.symbol || symbol);
 
                 const ctx = document.getElementById('stockChart').getContext('2d');
                 const unit = getUnitForTicker(data.symbol || symbol);
