@@ -111,33 +111,7 @@ A rendszer három fő rétegből épül fel:
 
 ### 4.2. Logikai architektúra
 
-``` text
-Felhasználó
-    |
-    v
-Böngésző – HTML / CSS / JavaScript
-    |
-    | HTTP-kérés
-    v
-FastAPI backend
-    |
-    +----------------------+
-    |                      |
-    v                      v
-Adatlekérő modul       Előrejelző modul
-    |                      |
-    v                      v
-Yahoo Finance          Trend + 95%-os
-(yfinance)             predikciós intervallum
-    |                      |
-    +-----------+----------+
-                |
-                v
-         JSON válasz
-                |
-                v
-      Chart.js grafikon
-```
+![Tőzsdei Előrejelző logikai architektúra](systemArchitecture-1.jpeg)
 
 ## 5. Adatlekérés és -feldolgozás
 
